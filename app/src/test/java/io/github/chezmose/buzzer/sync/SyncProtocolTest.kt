@@ -23,7 +23,7 @@ class SyncProtocolTest {
     private fun cardTime(clock: ClockInfo) = readerNow + delta + clock.offsetNanos
 
     @Test
-    fun `aucune horloge : une nouvelle, à zéro, identique des deux côtés`() {
+    fun `aucune horloge - une nouvelle, à zéro, identique des deux côtés`() {
         listOf(5L to 3L, 3L to 5L).forEach { (readerTiebreak, cardTiebreak) ->
             val decision = decide(Hello(null, readerTiebreak), Hello(null, cardTiebreak))
             val readerClock = decision.readerClock!!
@@ -40,7 +40,7 @@ class SyncProtocolTest {
     }
 
     @Test
-    fun `seule la carte a une horloge : le lecteur la prend`() {
+    fun `seule la carte a une horloge - le lecteur la prend`() {
         val cardClock = ClockInfo(7, offsetNanos = 123_456, uncertaintyNanos = 2_000)
         val decision = decide(Hello(null, 1), Hello(cardClock, 2))
         assertEquals(Outcome.JOINED, decision.readerOutcome)
@@ -53,7 +53,7 @@ class SyncProtocolTest {
     }
 
     @Test
-    fun `seul le lecteur a une horloge : la carte la prend`() {
+    fun `seul le lecteur a une horloge - la carte la prend`() {
         val readerClock = ClockInfo(7, offsetNanos = -999, uncertaintyNanos = 0)
         val decision = decide(Hello(readerClock, 1), Hello(null, 2))
         assertEquals(Outcome.SHARED, decision.readerOutcome)
@@ -66,7 +66,7 @@ class SyncProtocolTest {
     }
 
     @Test
-    fun `même horloge : la plus précise affine l'autre, seulement si c'est mieux`() {
+    fun `même horloge - la plus précise affine l'autre, seulement si c'est mieux`() {
         val precise = ClockInfo(7, offsetNanos = 0, uncertaintyNanos = 1_000)
         val rough = ClockInfo(7, offsetNanos = -400_000, uncertaintyNanos = 20_000)
 
@@ -86,7 +86,7 @@ class SyncProtocolTest {
     }
 
     @Test
-    fun `horloges différentes sans accord : conflit des deux côtés`() {
+    fun `horloges différentes sans accord - conflit des deux côtés`() {
         val decision = decide(Hello(ClockInfo(1, 0, 0), 1), Hello(ClockInfo(2, 0, 0), 2))
         assertEquals(Outcome.CONFLICT, decision.readerOutcome)
         assertEquals(2L, decision.readerOtherSessionId)
@@ -97,7 +97,7 @@ class SyncProtocolTest {
     }
 
     @Test
-    fun `horloges différentes : celui qui a accepté de céder prend celle de l'autre`() {
+    fun `horloges différentes - celui qui a accepté de céder prend celle de l'autre`() {
         val mine = ClockInfo(1, 10, 0)
         val theirs = ClockInfo(2, 20_000, 0)
 
@@ -115,7 +115,7 @@ class SyncProtocolTest {
     }
 
     @Test
-    fun `les deux acceptent de céder : le tirage au sort départage`() {
+    fun `les deux acceptent de céder - le tirage au sort départage`() {
         val mine = ClockInfo(1, 0, 0)
         val theirs = ClockInfo(2, 0, 0)
         val readerLoses = decide(Hello(mine, 1, yieldTo = 2), Hello(theirs, 9, yieldTo = 1))
