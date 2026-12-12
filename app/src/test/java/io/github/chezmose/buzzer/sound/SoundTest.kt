@@ -10,10 +10,10 @@ class SoundTest {
     private val all = Sound.entries.associateWith { it.samples() }
 
     @Test
-    fun `chaque son dure entre 0,3 et 1,5 seconde`() {
+    fun `chaque son dure entre 0,3 et 2 secondes`() {
         all.forEach { (sound, samples) ->
             val seconds = samples.size.toDouble() / Sound.SAMPLE_RATE
-            assertTrue("$sound dure $seconds s", seconds in 0.3..1.5)
+            assertTrue("$sound dure $seconds s", seconds in 0.3..2.0)
         }
     }
 
@@ -61,9 +61,9 @@ class SoundTest {
 
     @Test
     fun `un nom inconnu donne le son par défaut`() {
-        assertEquals(Sound.CLOCHE, Sound.fromName("CLOCHE"))
+        assertEquals(Sound.VACHE, Sound.fromName("VACHE"))
         assertEquals(Sound.DEFAULT, Sound.fromName(null))
         assertEquals(Sound.DEFAULT, Sound.fromName("SON_SUPPRIMÉ"))
-        assertNotEquals(Sound.DEFAULT, Sound.CLOCHE)
+        assertNotEquals(Sound.DEFAULT, Sound.VACHE)
     }
 }

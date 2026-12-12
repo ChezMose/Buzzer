@@ -6,6 +6,7 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Process
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.min
 
@@ -25,11 +26,10 @@ class BuzzerPlayer(context: Context) {
     // Taille d'un bloc de la sortie audio : écrire par blocs de cette taille évite d'attendre.
     private val burst = audioManager.getProperty(AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER)
         ?.toIntOrNull()?.takeIf { it > 0 } ?: 256
-    // Les sons sont calculés une fois, à la fréquence du téléphone.
-    private val sounds: Map<Sound, ShortArray> = Sound.entries.associateWith { it.samples(sampleRate) }
+    // Les sons sont calculés par le fil audio au démarrage, pas par l'interface (voir SoundBank).
 
     // Son demandé par le dernier appui, pas encore pris en compte par le fil audio.
-    private val pending = AtomicReference<ShortArray?>(null)
+    private val pending = AtomicReference<Sound?>(null)
     @Volatile private var running = false
     private var thread: Thread? = null
 
@@ -49,12 +49,13 @@ class BuzzerPlayer(context: Context) {
 
     /** Joue ce son depuis le début, même si le précédent n'est pas terminé. */
     fun play(sound: Sound) {
-        pending.set(sounds.getValue(sound))
+        pending.set(sound)
     }
 
     private fun render() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
         val block = ShortArray(burst)
+        val sounds = Sound.entries.associateWith { SoundBank.samples(it, sampleRate) }
         var current = sounds.getValue(Sound.DEFAULT)
         var position = -1 // position dans le son en cours, -1 pour du silence
         while (running) {
@@ -72,7 +73,7 @@ class BuzzerPlayer(context: Context) {
                 track.play()
                 while (running) {
                     pending.getAndSet(null)?.let {
-                        current = it
+                        current = sounds.getValue(it)
                         position = 0
                     }
                     if (position >= 0) {
@@ -133,4 +134,15 @@ class BuzzerPlayer(context: Context) {
     private companion object {
         const val RETRY_DELAY_MS = 50L
     }
+}
+
+/**
+ * Sons calculés une seule fois par processus (le calcul prend une fraction de seconde) : l'activité
+ * recréée, par exemple en tournant l'écran, ne les recalcule pas.
+ */
+private object SoundBank {
+    private val cache = ConcurrentHashMap<Pair<Sound, Int>, ShortArray>()
+
+    fun samples(sound: Sound, sampleRate: Int): ShortArray =
+        cache.getOrPut(sound to sampleRate) { sound.samples(sampleRate) }
 }

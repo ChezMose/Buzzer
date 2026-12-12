@@ -2,7 +2,7 @@
 
 Une app Android gratuite : un gros bouton rouge qui fait un gros son de buzzer, comme dans les jeux télévisés.
 
-Appuie sur le bouton, ça buzze. Choisis ton son parmi quatre (Buzzer, Cloche, Bips, Sirène) : quand vous jouez à plusieurs, chacun reconnaît le sien. Synchronise plusieurs téléphones pour savoir, au millième de seconde, qui a buzzé en premier. Pas de compte, pas de publicité, pas de connexion Internet.
+Appuie sur le bouton, ça buzze. Choisis ton son parmi quatre (Buzzer, Corne de brume, Buzzer aigu, Vache) : quand vous jouez à plusieurs, chacun reconnaît le sien. Synchronise plusieurs téléphones pour savoir, au millième de seconde, qui a buzzé en premier. Pas de compte, pas de publicité, pas de connexion Internet.
 
 ---
 

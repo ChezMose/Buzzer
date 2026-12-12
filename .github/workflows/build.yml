@@ -46,6 +46,11 @@ jobs:
       - name: Tester et compiler l'APK
         run: gradle testReleaseUnitTest assembleRelease --no-daemon --stacktrace
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sounds
+          path: app/build/sounds/
+
       - name: Renommer l'APK
         run: cp app/build/outputs/apk/release/app-release.apk Buzzer.apk
 

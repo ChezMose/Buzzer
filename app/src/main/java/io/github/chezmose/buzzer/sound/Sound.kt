@@ -4,31 +4,37 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.tanh
 
 /**
  * Les sons de l'app, calculés plutôt qu'enregistrés : aucun fichier audio, aucun droit d'auteur.
  *
- * Ils diffèrent à la fois par la hauteur et par le rythme, pour reconnaître chaque téléphone quand
- * plusieurs sonnent en même temps. Tous sont normalisés à la même crête.
+ * Chaque son est une somme d'harmoniques ([harmonics]) dont on règle l'intensité une à une : c'est ce qui
+ * donne le timbre (cuivré, nasal, râpeux…), sans le grésillement des ondes carrées brutes dans les aigus.
+ * Ils diffèrent par la hauteur, la durée et le caractère, pour reconnaître chaque téléphone quand plusieurs
+ * sonnent en même temps. Tous sont normalisés à la même crête.
+ *
+ * Les haut-parleurs de téléphone ne rendent pas les graves sous ~300 Hz : l'oreille reconstitue la note
+ * à partir des harmoniques, d'où des timbres riches même pour la corne de brume.
  *
  * Le nom des constantes est enregistré dans les réglages ([SoundSettings]) : ne pas les renommer.
  */
 enum class Sound(val label: String) {
     BUZZER("Buzzer"),
-    CLOCHE("Cloche"),
-    BIPS("Bips"),
-    SIRENE("Sirène"),
+    CORNE_DE_BRUME("Corne de brume"),
+    BUZZER_AIGU("Buzzer aigu"),
+    VACHE("Vache"),
     ;
 
-    /** Échantillons PCM 16 bits mono, prêts à jouer. */
+    /** Échantillons PCM 16 bits mono, prêts à jouer. Calcul de quelques dizaines de millisecondes. */
     fun samples(sampleRate: Int = SAMPLE_RATE): ShortArray {
         val signal = when (this) {
-            BUZZER -> buzzer(sampleRate)
-            CLOCHE -> cloche(sampleRate)
-            BIPS -> bips(sampleRate)
-            SIRENE -> sirene(sampleRate)
+            BUZZER -> buzzer(sampleRate, seconds = 0.8, pitch = 150.0)
+            CORNE_DE_BRUME -> foghorn(sampleRate)
+            BUZZER_AIGU -> buzzer(sampleRate, seconds = 0.55, pitch = 523.0)
+            VACHE -> moo(sampleRate)
         }
         return toPcm(signal, sampleRate)
     }
@@ -44,62 +50,148 @@ enum class Sound(val label: String) {
 }
 
 /**
- * Buzzer de jeu télévisé, grave et continu : une onde carrée et une dent de scie à un demi-ton d'écart
- * (le battement fait « grésiller » le son), saturées.
+ * Buzzer de jeu télévisé : deux tons presque carrés à un demi-ton d'écart (la dissonance le rend agressif),
+ * hachés 50 fois par seconde comme la lame d'un buzzer électrique, puis saturés.
  */
-private fun buzzer(sampleRate: Int): DoubleArray {
-    val duration = 0.9
-    return signal(sampleRate, duration) { t ->
-        val square = if (sin(2 * PI * 146.8 * t) >= 0) 1.0 else -1.0
-        val saw = 2 * ((155.6 * t) % 1.0) - 1
-        val release = min(1.0, (duration - t) / 0.08)
-        tanh(2.5 * (square + saw) / 2) * release
+private fun buzzer(sampleRate: Int, seconds: Double, pitch: Double): DoubleArray {
+    val low = harmonics(sampleRate, seconds, { pitch }, { _, _, k -> squareish(k) })
+    val high = harmonics(sampleRate, seconds, { pitch * 1.0595 }, { _, _, k -> squareish(k) })
+    val signal = DoubleArray(low.size) { i ->
+        val t = i.toDouble() / sampleRate
+        val rasp = if (sin(2 * PI * 50 * t) >= 0) 1.0 else 0.55
+        val envelope = min(1.0, min(t / 0.003, (seconds - t) / 0.04))
+        (low[i] + 0.8 * high[i]) * rasp * envelope
     }
+    return saturate(signal, drive = 2.5)
 }
 
-/** Partiels d'une cloche (rapport à la fondamentale, amplitude) : non harmoniques, d'où le timbre métallique. */
-private val BELL_PARTIALS = listOf(1.0 to 1.0, 2.0 to 0.6, 2.76 to 0.5, 5.4 to 0.25, 8.93 to 0.12)
+/** Surtout les harmoniques impairs (son carré), un peu de pairs pour le corps. */
+private fun squareish(k: Int): Double = if (k % 2 == 1) 1.0 / k else 0.3 / k
 
-/** « Ding » aigu frappé d'un coup, qui résonne puis s'éteint ; les partiels aigus s'éteignent plus vite. */
-private fun cloche(sampleRate: Int): DoubleArray = signal(sampleRate, 1.3) { t ->
-    var sum = 0.0
-    BELL_PARTIALS.forEachIndexed { k, (ratio, amplitude) ->
-        sum += amplitude * sin(2 * PI * 988.0 * ratio * t) * exp(-t * (2.5 + 3.0 * k))
+/**
+ * Corne de brume : note très grave et longue, timbre cuivré (résonance du pavillon vers 400 Hz), deux anches
+ * légèrement désaccordées qui battent lentement, attaque lente et « grognement » final qui descend.
+ */
+private fun foghorn(sampleRate: Int): DoubleArray {
+    val seconds = 1.8
+    val grunt = 0.35 // durée du grognement final
+    val pitch = { t: Double ->
+        when {
+            t < 0.15 -> 62 + (72 - 62) * t / 0.15
+            t > seconds - grunt -> 72 - (72 - 52) * (t - (seconds - grunt)) / grunt
+            else -> 72.0
+        } * (1 + 0.003 * sin(2 * PI * 4 * t))
     }
-    tanh(1.5 * sum)
+    val reedA = harmonics(sampleRate, seconds, pitch, { _, freq, k -> brass(freq, k) }, maxFreq = 4000.0)
+    val reedB = harmonics(sampleRate, seconds, { t -> pitch(t) * 1.012 }, { _, freq, k -> brass(freq, k) }, maxFreq = 4000.0)
+    val signal = DoubleArray(reedA.size) { i ->
+        val t = i.toDouble() / sampleRate
+        val attack = smoothstep(t / 0.15)
+        val release = if (t > seconds - grunt) exp(-(t - (seconds - grunt)) / 0.12) else 1.0
+        (reedA[i] + reedB[i]) * attack * release
+    }
+    return saturate(signal, drive = 1.5)
 }
 
-/** Trois bips courts et très aigus. */
-private fun bips(sampleRate: Int): DoubleArray {
-    val beep = 0.11
-    val period = 0.17 // bip + silence
-    return signal(sampleRate, 2 * period + beep) { t ->
-        val inPeriod = t % period
-        if (inPeriod < beep) {
-            val envelope = min(1.0, min(inPeriod / 0.004, (beep - inPeriod) / 0.004))
-            envelope * tanh(4 * sin(2 * PI * 1760.0 * t))
-        } else {
-            0.0
+/** Timbre cuivré : harmoniques décroissants, renforcés autour de la résonance du pavillon. */
+private fun brass(freq: Double, k: Int): Double = k.toDouble().pow(-0.7) * (0.15 + resonance(freq, 400.0, 350.0))
+
+/**
+ * Meuglement, par synthèse vocale : une voix grave dont trois résonances (formants) passent d'un « mmm »
+ * bouche fermée à un « ôôô » ouvert, puis se referment en « ou ». La hauteur monte puis retombe.
+ */
+private fun moo(sampleRate: Int): DoubleArray {
+    val seconds = MOO_TIMES.last()
+    val raw = harmonics(sampleRate, seconds, { t -> mooPitch(t) }, { t, freq, k -> mooVoice(t, freq, k) }, maxFreq = 4000.0)
+    val signal = DoubleArray(raw.size) { i ->
+        val t = i.toDouble() / sampleRate
+        val swell = 1 + 0.15 * smoothstep((t - 0.3) / 0.2) // s'enfle à l'ouverture
+        val envelope = smoothstep(t / 0.2) * smoothstep((seconds - t) / 0.3)
+        raw[i] * swell * envelope
+    }
+    return saturate(signal, drive = 1.3)
+}
+
+// Points clés du meuglement : hauteur, deux premiers formants, ouverture de la bouche (0 nasale, 1 ouverte).
+private val MOO_TIMES = doubleArrayOf(0.0, 0.3, 0.5, 1.05, 1.4)
+private val MOO_PITCH = doubleArrayOf(100.0, 128.0, 135.0, 125.0, 88.0)
+private val MOO_F1 = doubleArrayOf(250.0, 260.0, 550.0, 520.0, 350.0)
+private val MOO_F2 = doubleArrayOf(900.0, 900.0, 950.0, 900.0, 750.0)
+private val MOO_OPEN = doubleArrayOf(0.0, 0.1, 1.0, 1.0, 0.5)
+
+/** Hauteur, avec vibrato et légères irrégularités : une voix animale n'est pas stable. */
+private fun mooPitch(t: Double): Double = interpolate(t, MOO_TIMES, MOO_PITCH) *
+    (1 + 0.015 * sin(2 * PI * 4.5 * t) + 0.01 * sin(2 * PI * 7.3 * t) + 0.008 * sin(2 * PI * 11.1 * t))
+
+/** Intensité d'un harmonique : source vocale en 1/k, filtrée par les formants du moment. */
+private fun mooVoice(t: Double, freq: Double, k: Int): Double {
+    val open = interpolate(t, MOO_TIMES, MOO_OPEN)
+    val formants = resonance(freq, interpolate(t, MOO_TIMES, MOO_F1), 90.0) +
+        0.5 * open * resonance(freq, interpolate(t, MOO_TIMES, MOO_F2), 120.0) +
+        0.15 * open * resonance(freq, 2400.0, 200.0)
+    return formants / k
+}
+
+/**
+ * Somme d'harmoniques d'une note dont la hauteur peut varier ([pitch], en Hz, selon le temps).
+ * [amplitude] donne l'intensité de chaque harmonique k (de fréquence `freq`) à l'instant t.
+ * Aucun harmonique au-delà de [maxFreq] ni de la moitié de la fréquence d'échantillonnage.
+ */
+private inline fun harmonics(
+    sampleRate: Int,
+    seconds: Double,
+    pitch: (t: Double) -> Double,
+    amplitude: (t: Double, freq: Double, k: Int) -> Double,
+    maxFreq: Double = 10_000.0,
+): DoubleArray {
+    val limit = min(maxFreq, sampleRate / 2.0)
+    val out = DoubleArray((sampleRate * seconds).toInt())
+    var cycles = 0.0 // phase de la fondamentale, en tours
+    for (i in out.indices) {
+        val t = i.toDouble() / sampleRate
+        val f0 = pitch(t)
+        cycles += f0 / sampleRate
+        var sum = 0.0
+        var k = 1
+        while (k * f0 < limit) {
+            sum += amplitude(t, k * f0, k) * sin(2 * PI * ((k * cycles) % 1.0))
+            k++
+        }
+        out[i] = sum
+    }
+    return out
+}
+
+/** Résonance (formant, pavillon) centrée sur [center], de largeur [width] : 1 au centre. */
+private fun resonance(freq: Double, center: Double, width: Double): Double {
+    val x = (freq - center) / width
+    return 1 / (1 + x * x)
+}
+
+/** Interpolation linéaire entre des points clés. */
+private fun interpolate(t: Double, times: DoubleArray, values: DoubleArray): Double {
+    if (t <= times.first()) return values.first()
+    for (i in 1 until times.size) {
+        if (t <= times[i]) {
+            val fraction = (t - times[i - 1]) / (times[i] - times[i - 1])
+            return values[i - 1] + (values[i] - values[i - 1]) * fraction
         }
     }
+    return values.last()
 }
 
-/** Deux montées rapides « wiou-wiou ». */
-private fun sirene(sampleRate: Int): DoubleArray {
-    val sweep = 0.4
-    val from = 600.0
-    val to = 1500.0
-    return signal(sampleRate, 2 * sweep) { t ->
-        val tau = t % sweep
-        // Phase d'une fréquence qui monte linéairement de `from` à `to`.
-        val phase = 2 * PI * (from * tau + (to - from) * tau * tau / (2 * sweep))
-        val envelope = min(1.0, min(tau / 0.005, (sweep - tau) / 0.03))
-        envelope * tanh(3 * sin(phase))
-    }
+/** Montée douce de 0 à 1 quand x va de 0 à 1. */
+private fun smoothstep(x: Double): Double {
+    val c = x.coerceIn(0.0, 1.0)
+    return c * c * (3 - 2 * c)
 }
 
-private inline fun signal(sampleRate: Int, seconds: Double, value: (Double) -> Double): DoubleArray =
-    DoubleArray((sampleRate * seconds).toInt()) { value(it.toDouble() / sampleRate) }
+/** Normalise puis sature doucement : le son paraît plus fort et plus « sale » à crête égale. */
+private fun saturate(signal: DoubleArray, drive: Double): DoubleArray {
+    val max = signal.maxOf { abs(it) }.takeIf { it > 0 } ?: 1.0
+    val normalization = tanh(drive)
+    return DoubleArray(signal.size) { tanh(drive * signal[it] / max) / normalization }
+}
 
 private const val PEAK = 0.9 // marge sous le maximum du 16 bits
 private const val FADE_SECONDS = 0.002
