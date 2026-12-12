@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Identifiant d'application NFC de Buzzer : doit rester égal à SyncProtocol.AID. -->
+<host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/apdu_service_description"
+    android:requireDeviceUnlock="false">
+    <aid-group
+        android:category="other"
+        android:description="@string/apdu_service_description">
+        <aid-filter android:name="F042555A5A4552" />
+    </aid-group>
+</host-apdu-service>

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Buzzer</string>
+    <string name="apdu_service_description">Synchronisation des horloges de Buzzer</string>
 </resources>

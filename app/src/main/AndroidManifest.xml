@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Aucune permission : l'app joue un son synthétisé, hors ligne. -->
+    <!-- Pas d'accès Internet : l'app fonctionne hors ligne. -->
+
+    <!-- Synchronisation des horloges entre téléphones collés dos à dos. Accordée d'office, sans demande. -->
+    <uses-permission android:name="android.permission.NFC" />
+    <!-- Le buzzer reste installable et utilisable sur un téléphone sans NFC (sans synchronisation). -->
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
+    <uses-feature android:name="android.hardware.nfc.hce" android:required="false" />
 
     <application
         android:allowBackup="false"
@@ -10,14 +16,29 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
+        <!-- singleTop : le téléphone détecté pendant la synchronisation arrive dans onNewIntent. -->
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Rôle « carte sans contact » de la synchronisation (émulation de carte, HCE). -->
+        <service
+            android:name=".sync.SyncApduService"
+            android:exported="true"
+            android:permission="android.permission.BIND_NFC_SERVICE">
+            <intent-filter>
+                <action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.nfc.cardemulation.host_apdu_service"
+                android:resource="@xml/apdu_service" />
+        </service>
     </application>
 
 </manifest>
