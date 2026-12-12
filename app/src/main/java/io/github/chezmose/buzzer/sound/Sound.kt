@@ -31,9 +31,9 @@ enum class Sound(val label: String) {
     /** Échantillons PCM 16 bits mono, prêts à jouer. Calcul de quelques dizaines de millisecondes. */
     fun samples(sampleRate: Int = SAMPLE_RATE): ShortArray {
         val signal = when (this) {
-            BUZZER -> buzzer(sampleRate, seconds = 0.8, pitch = 150.0)
+            BUZZER -> gameShowBuzzer(sampleRate)
             CORNE_DE_BRUME -> foghorn(sampleRate)
-            BUZZER_AIGU -> buzzer(sampleRate, seconds = 0.55, pitch = 523.0)
+            BUZZER_AIGU -> bugleBuzzer(sampleRate)
             VACHE -> moo(sampleRate)
         }
         return toPcm(signal, sampleRate)
@@ -50,23 +50,50 @@ enum class Sound(val label: String) {
 }
 
 /**
- * Buzzer de jeu télévisé : deux tons presque carrés à un demi-ton d'écart (la dissonance le rend agressif),
- * hachés 50 fois par seconde comme la lame d'un buzzer électrique, puis saturés.
+ * Buzzer de jeu télévisé, « mauvaise réponse » : deux tons presque carrés vers 200 Hz, à un demi-ton
+ * d'écart (la dissonance le rend agressif), qui retombent sur la fin, puis saturés.
  */
-private fun buzzer(sampleRate: Int, seconds: Double, pitch: Double): DoubleArray {
-    val low = harmonics(sampleRate, seconds, { pitch }, { _, _, k -> squareish(k) })
-    val high = harmonics(sampleRate, seconds, { pitch * 1.0595 }, { _, _, k -> squareish(k) })
+private fun gameShowBuzzer(sampleRate: Int): DoubleArray {
+    val seconds = 1.0
+    val pitch = { t: Double -> if (t < 0.7) 200.0 else 200 - 25 * (t - 0.7) / 0.3 }
+    val low = harmonics(sampleRate, seconds, pitch, { _, _, k -> squareish(k) })
+    val high = harmonics(sampleRate, seconds, { t -> pitch(t) * 1.06 }, { _, _, k -> squareish(k) })
     val signal = DoubleArray(low.size) { i ->
         val t = i.toDouble() / sampleRate
-        val rasp = if (sin(2 * PI * 50 * t) >= 0) 1.0 else 0.55
-        val envelope = min(1.0, min(t / 0.003, (seconds - t) / 0.04))
-        (low[i] + 0.8 * high[i]) * rasp * envelope
+        (low[i] + 0.7 * high[i]) * envelope(t, seconds, attack = 0.005, release = 0.08)
     }
     return saturate(signal, drive = 2.5)
 }
 
+/**
+ * Buzzer aigu, façon clairon : dent de scie vers 660 Hz avec un léger vibrato, renforcée vers 2 kHz pour
+ * l'éclat, doublée d'une voix fixe un peu désaccordée.
+ */
+private fun bugleBuzzer(sampleRate: Int): DoubleArray {
+    val seconds = 0.6
+    val main = harmonics(
+        sampleRate, seconds,
+        { t -> 660 * (1 + 0.01 * sin(2 * PI * 6 * t)) },
+        { _, freq, k -> bright(freq, k) },
+        maxFreq = 12_000.0,
+    )
+    val second = harmonics(sampleRate, seconds, { 663.0 }, { _, freq, k -> bright(freq, k) }, maxFreq = 12_000.0)
+    val signal = DoubleArray(main.size) { i ->
+        val t = i.toDouble() / sampleRate
+        (main[i] + 0.5 * second[i]) * envelope(t, seconds, attack = 0.008, release = 0.05)
+    }
+    return saturate(signal, drive = 1.8)
+}
+
+/** Dent de scie (harmoniques en 1/k) renforcée autour de 2 kHz. */
+private fun bright(freq: Double, k: Int): Double = (0.3 + resonance(freq, 2000.0, 800.0)) / k
+
+/** Attaque et extinction linéaires. */
+private fun envelope(t: Double, seconds: Double, attack: Double, release: Double): Double =
+    min(1.0, min(t / attack, (seconds - t) / release))
+
 /** Surtout les harmoniques impairs (son carré), un peu de pairs pour le corps. */
-private fun squareish(k: Int): Double = if (k % 2 == 1) 1.0 / k else 0.3 / k
+private fun squareish(k: Int): Double = if (k % 2 == 1) 1.0 / k else 0.2 / k
 
 /**
  * Corne de brume : note très grave et longue, timbre cuivré (résonance du pavillon vers 400 Hz), deux anches
