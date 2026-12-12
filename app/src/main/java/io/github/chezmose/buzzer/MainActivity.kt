@@ -1,0 +1,38 @@
+package io.github.chezmose.buzzer
+
+import android.graphics.Color
+import android.media.AudioManager
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import io.github.chezmose.buzzer.sound.BuzzerPlayer
+import io.github.chezmose.buzzer.ui.BuzzerApp
+import io.github.chezmose.buzzer.ui.BuzzerTheme
+
+class MainActivity : ComponentActivity() {
+    private lateinit var player: BuzzerPlayer
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Interface toujours sombre : icônes claires dans les barres système.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
+        // Les touches de volume règlent le volume du buzz, même quand aucun son ne joue.
+        volumeControlStream = AudioManager.STREAM_MUSIC
+        player = BuzzerPlayer()
+        setContent {
+            BuzzerTheme {
+                BuzzerApp(onBuzz = player::play)
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        player.release()
+        super.onDestroy()
+    }
+}

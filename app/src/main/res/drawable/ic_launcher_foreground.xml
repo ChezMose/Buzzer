@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gros bouton rouge vu de dessus, dans la zone sûre centrale (66 dp) de l'icône adaptative. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Socle -->
+    <path android:fillColor="#9E9E9E" android:pathData="M24,54a30,30 0 1,0 60,0a30,30 0 1,0 -60,0z" />
+    <!-- Ombre du bouton -->
+    <path android:fillColor="#8E0000" android:pathData="M30,56a24,24 0 1,0 48,0a24,24 0 1,0 -48,0z" />
+    <!-- Bouton -->
+    <path android:fillColor="#E53935" android:pathData="M30,52a24,24 0 1,0 48,0a24,24 0 1,0 -48,0z" />
+    <!-- Reflet -->
+    <path android:fillColor="#FF8A80" android:pathData="M38,44a8,5 0 1,0 16,0a8,5 0 1,0 -16,0z" />
+</vector>
