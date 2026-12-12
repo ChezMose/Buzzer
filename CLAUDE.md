@@ -10,7 +10,8 @@ App Android perso : un gros bouton rouge qui joue un son de buzzer de jeu télé
 
 - Écran principal : barre du haut avec le titre et un bouton **Partager**, et le reste de l'écran occupé par le bouton rouge.
 - Le buzz part dès que le doigt touche le bouton. Un nouvel appui pendant le son le relance depuis le début. Pas de vibration.
-- Le son est synthétisé en code ([BuzzerSound.kt](app/src/main/java/io/github/chezmose/buzzer/sound/BuzzerSound.kt)), sans fichier audio, et joué par une `AudioTrack` statique ([BuzzerPlayer.kt](app/src/main/java/io/github/chezmose/buzzer/sound/BuzzerPlayer.kt)) pour démarrer sans délai.
+- Le son est synthétisé en code ([BuzzerSound.kt](app/src/main/java/io/github/chezmose/buzzer/sound/BuzzerSound.kt)), sans fichier audio.
+- Latence minimale, priorité du projet ([BuzzerPlayer.kt](app/src/main/java/io/github/chezmose/buzzer/sound/BuzzerPlayer.kt)) : son calculé à la fréquence native du téléphone, `AudioTrack` en mode basse latence, sortie gardée ouverte (silence continu) tant que l'app est visible, tampon de deux blocs, et toucher lu directement (`awaitFirstDown`, pas `detectTapGestures` ni `clickable`). Ne pas revenir à un démarrage de la sortie à chaque appui.
 - Écran Partager : QR code (zxing, dessiné hors ligne) vers la page du dépôt, dont le README explique l'installation.
 - Aucune permission, pas d'accès Internet.
 

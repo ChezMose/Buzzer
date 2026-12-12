@@ -13,7 +13,8 @@ import kotlin.math.tanh
  * les claquements au début et à la fin.
  */
 object BuzzerSound {
-    const val SAMPLE_RATE = 44_100
+    /** Fréquence par défaut, la plus courante ; le lecteur utilise celle du téléphone. */
+    const val SAMPLE_RATE = 48_000
     const val DURATION_SECONDS = 0.9
 
     private const val SQUARE_HZ = 146.8 // ré grave

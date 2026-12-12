@@ -14,6 +14,11 @@ class BuzzerSoundTest {
     }
 
     @Test
+    fun `s'adapte à la fréquence du téléphone`() {
+        assertEquals((44_100 * BuzzerSound.DURATION_SECONDS).toInt(), BuzzerSound.samples(44_100).size)
+    }
+
+    @Test
     fun `commence et finit en silence, sans claquement`() {
         assertEquals(0, samples.first().toInt())
         assertEquals(0, samples.last().toInt())

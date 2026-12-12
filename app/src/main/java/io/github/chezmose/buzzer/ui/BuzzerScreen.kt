@@ -3,7 +3,9 @@ package io.github.chezmose.buzzer.ui
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -95,14 +97,15 @@ private fun BigRedButton(onPress: () -> Unit, modifier: Modifier = Modifier) {
                 onClick { currentOnPress(); true }
             }
             .pointerInput(Unit) {
-                detectTapGestures(
-                    onPress = {
-                        pressed = true
-                        currentOnPress()
-                        tryAwaitRelease()
-                        pressed = false
-                    },
-                )
+                // Lecture directe du toucher : le buzz part pendant le traitement de l'appui lui-même,
+                // sans passer par le détecteur de gestes (qui peut décaler d'une image).
+                awaitEachGesture {
+                    awaitFirstDown()
+                    currentOnPress()
+                    pressed = true
+                    waitForUpOrCancellation()
+                    pressed = false
+                }
             },
     ) {
         val radius = size.minDimension / 2

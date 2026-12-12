@@ -23,7 +23,7 @@ class MainActivity : ComponentActivity() {
         )
         // Les touches de volume règlent le volume du buzz, même quand aucun son ne joue.
         volumeControlStream = AudioManager.STREAM_MUSIC
-        player = BuzzerPlayer()
+        player = BuzzerPlayer(this)
         setContent {
             BuzzerTheme {
                 BuzzerApp(onBuzz = player::play)
@@ -31,8 +31,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onDestroy() {
-        player.release()
-        super.onDestroy()
+    // La sortie audio reste ouverte seulement quand l'app est visible.
+    override fun onStart() {
+        super.onStart()
+        player.start()
+    }
+
+    override fun onStop() {
+        player.stop()
+        super.onStop()
     }
 }
