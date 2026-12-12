@@ -2,7 +2,7 @@
 
 Une app Android gratuite : un gros bouton rouge qui fait un gros son de buzzer, comme dans les jeux télévisés.
 
-Appuie sur le bouton, ça buzze. Pas de compte, pas de publicité, pas de connexion Internet, aucune autorisation demandée.
+Appuie sur le bouton, ça buzze. Choisis ton son parmi quatre (Buzzer, Cloche, Bips, Sirène) : quand vous jouez à plusieurs, chacun reconnaît le sien. Pas de compte, pas de publicité, pas de connexion Internet, aucune autorisation demandée.
 
 ---
 
@@ -31,7 +31,7 @@ Ouvre le fichier `.apk` téléchargé (dans les notifications ou le dossier Tél
 
 ### Étape 4 : buzzer
 
-Retrouve l'app dans la liste de tes applications. Monte le volume avec les touches de volume du téléphone : le buzz suit le volume des médias.
+Retrouve l'app dans la liste de tes applications. Choisis ton son dans le menu **Son**, en haut de l'écran. Monte le volume avec les touches de volume du téléphone : le buzz suit le volume des médias.
 
 ---
 

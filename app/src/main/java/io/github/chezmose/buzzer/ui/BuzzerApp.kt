@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import io.github.chezmose.buzzer.sound.Sound
 import io.github.chezmose.buzzer.ui.share.ShareScreen
 
 private val BuzzerColors = darkColorScheme(
@@ -25,12 +26,17 @@ fun BuzzerTheme(content: @Composable () -> Unit) {
 
 /** Deux écrans seulement : le buzzer, et le partage par-dessus. */
 @Composable
-fun BuzzerApp(onBuzz: () -> Unit) {
+fun BuzzerApp(sound: Sound, onSoundSelected: (Sound) -> Unit, onBuzz: () -> Unit) {
     var sharing by rememberSaveable { mutableStateOf(false) }
     if (sharing) {
         BackHandler { sharing = false }
         ShareScreen(onBack = { sharing = false })
     } else {
-        BuzzerScreen(onBuzz = onBuzz, onShare = { sharing = true })
+        BuzzerScreen(
+            sound = sound,
+            onSoundSelected = onSoundSelected,
+            onBuzz = onBuzz,
+            onShare = { sharing = true },
+        )
     }
 }

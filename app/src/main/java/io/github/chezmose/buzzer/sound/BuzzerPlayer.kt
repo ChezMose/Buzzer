@@ -6,28 +6,30 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Process
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.min
 
 /**
- * Joue le buzz avec le moins de délai possible entre l'appui et le son.
+ * Joue les sons avec le moins de délai possible entre l'appui et le son.
  *
  * - Le son est calculé à la fréquence native du téléphone : sans conversion, Android peut utiliser
  *   sa voie audio rapide (mode basse latence).
  * - Tant que l'app est à l'écran ([start] / [stop]), un fil audio joue du silence en continu : la sortie
- *   reste éveillée, et un appui ([play]) injecte le buzz dans le prochain bloc, sans démarrage à froid.
+ *   reste éveillée, et un appui ([play]) injecte le son dans le prochain bloc, sans démarrage à froid.
  * - Le tampon est le plus petit possible, et grandit seulement si le téléphone n'arrive pas à suivre.
  */
 class BuzzerPlayer(context: Context) {
     private val audioManager = context.getSystemService(AudioManager::class.java)
     private val sampleRate = audioManager.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)
-        ?.toIntOrNull() ?: BuzzerSound.SAMPLE_RATE
+        ?.toIntOrNull() ?: Sound.SAMPLE_RATE
     // Taille d'un bloc de la sortie audio : écrire par blocs de cette taille évite d'attendre.
     private val burst = audioManager.getProperty(AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER)
         ?.toIntOrNull()?.takeIf { it > 0 } ?: 256
-    private val buzz = BuzzerSound.samples(sampleRate)
+    // Les sons sont calculés une fois, à la fréquence du téléphone.
+    private val sounds: Map<Sound, ShortArray> = Sound.entries.associateWith { it.samples(sampleRate) }
 
-    private val trigger = AtomicBoolean(false)
+    // Son demandé par le dernier appui, pas encore pris en compte par le fil audio.
+    private val pending = AtomicReference<ShortArray?>(null)
     @Volatile private var running = false
     private var thread: Thread? = null
 
@@ -45,15 +47,16 @@ class BuzzerPlayer(context: Context) {
         thread = null
     }
 
-    /** Joue le buzz depuis le début, même si le précédent n'est pas terminé. */
-    fun play() {
-        trigger.set(true)
+    /** Joue ce son depuis le début, même si le précédent n'est pas terminé. */
+    fun play(sound: Sound) {
+        pending.set(sounds.getValue(sound))
     }
 
     private fun render() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
         val block = ShortArray(burst)
-        var position = -1 // position dans le buzz, -1 pour du silence
+        var current = sounds.getValue(Sound.DEFAULT)
+        var position = -1 // position dans le son en cours, -1 pour du silence
         while (running) {
             val track = try {
                 createTrack()
@@ -68,13 +71,16 @@ class BuzzerPlayer(context: Context) {
             try {
                 track.play()
                 while (running) {
-                    if (trigger.getAndSet(false)) position = 0
+                    pending.getAndSet(null)?.let {
+                        current = it
+                        position = 0
+                    }
                     if (position >= 0) {
-                        val count = min(burst, buzz.size - position)
-                        buzz.copyInto(block, 0, position, position + count)
+                        val count = min(burst, current.size - position)
+                        current.copyInto(block, 0, position, position + count)
                         block.fill(0, count, burst)
                         position += count
-                        if (position >= buzz.size) position = -1
+                        if (position >= current.size) position = -1
                     } else {
                         block.fill(0)
                     }

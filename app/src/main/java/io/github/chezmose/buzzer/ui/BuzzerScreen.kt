@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,7 +14,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -44,15 +49,22 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import io.github.chezmose.buzzer.R
+import io.github.chezmose.buzzer.sound.Sound
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BuzzerScreen(onBuzz: () -> Unit, onShare: () -> Unit) {
+fun BuzzerScreen(
+    sound: Sound,
+    onSoundSelected: (Sound) -> Unit,
+    onBuzz: () -> Unit,
+    onShare: () -> Unit,
+) {
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
+                    SoundMenu(sound = sound, onSoundSelected = onSoundSelected)
                     TextButton(onClick = onShare) {
                         Icon(Icons.Filled.Share, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
@@ -70,6 +82,36 @@ fun BuzzerScreen(onBuzz: () -> Unit, onShare: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             BigRedButton(onPress = onBuzz, modifier = Modifier.size(min(maxWidth, maxHeight)))
+        }
+    }
+}
+
+/** Menu « Son » : choisir un des sons, coché quand il est choisi. Le choisir le fait entendre. */
+@Composable
+private fun SoundMenu(sound: Sound, onSoundSelected: (Sound) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { expanded = true }) {
+            Text("Son")
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            Sound.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.label) },
+                    onClick = {
+                        expanded = false
+                        onSoundSelected(option)
+                    },
+                    leadingIcon = {
+                        if (option == sound) {
+                            Icon(Icons.Filled.Check, contentDescription = "Son choisi")
+                        } else {
+                            Spacer(Modifier.size(24.dp))
+                        }
+                    },
+                )
+            }
         }
     }
 }
@@ -152,6 +194,6 @@ private fun BigRedButton(onPress: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 private fun BuzzerScreenPreview() {
     BuzzerTheme {
-        BuzzerScreen(onBuzz = {}, onShare = {})
+        BuzzerScreen(sound = Sound.BUZZER, onSoundSelected = {}, onBuzz = {}, onShare = {})
     }
 }

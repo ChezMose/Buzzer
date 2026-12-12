@@ -7,7 +7,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import io.github.chezmose.buzzer.sound.BuzzerPlayer
+import io.github.chezmose.buzzer.sound.SoundSettings
 import io.github.chezmose.buzzer.ui.BuzzerApp
 import io.github.chezmose.buzzer.ui.BuzzerTheme
 
@@ -24,9 +29,19 @@ class MainActivity : ComponentActivity() {
         // Les touches de volume règlent le volume du buzz, même quand aucun son ne joue.
         volumeControlStream = AudioManager.STREAM_MUSIC
         player = BuzzerPlayer(this)
+        val settings = SoundSettings(this)
         setContent {
+            var sound by remember { mutableStateOf(settings.sound) }
             BuzzerTheme {
-                BuzzerApp(onBuzz = player::play)
+                BuzzerApp(
+                    sound = sound,
+                    onSoundSelected = {
+                        sound = it
+                        settings.sound = it
+                        player.play(it) // pour l'entendre en le choisissant
+                    },
+                    onBuzz = { player.play(sound) },
+                )
             }
         }
     }
